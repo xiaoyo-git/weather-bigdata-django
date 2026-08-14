@@ -13,10 +13,14 @@
 | Spark       | 3.4.x / 3.5.x            | 需与 pyspark 版本一致                  |
 | Django      | 4.2 LTS（稳定）           | 兼容 Python 3.8+                      |
 | pyspark     | 3.5.x（与 Spark 3.5 匹配）| pip 安装后本质是 Spark 的 Python API   |
-| hadoop 客户端| 与服务器 Hadoop 一致      | Windows 需 winutils 支持               |
+| hadoop 客户端| 与服务器 Hadoop 一致      | 部署在 WSL 中，Windows 通过 WebHDFS 访问 |
 
 注意：PySpark 与 Spark 版本必须严格一致（如都选 3.5.0），
      否则运行时会报版本不匹配错误。
+
+部署方案：Hadoop(HDFS) 装在 WSL 里，Python（爬虫/Django/PySpark）
+         跑在 Windows 的 conda weather 环境，通过 WebHDFS(HTTP)
+         访问 HDFS，跨系统无缝衔接。
 
 ------------------------------------------------------------
 二、Python 环境（使用 conda 环境 weather）
@@ -26,6 +30,9 @@
     conda activate weather                  # 激活环境
     pip install -r requirements.txt         # 装依赖（在 weather 环境下执行）
 查看环境:  conda env list
+
+可选开发工具（非运行必需，调试爬虫/PySpark 逻辑用）：
+    pip install jupyterlab ipykernel   # 或只用 ipykernel 配合 PyCharm/VSCode
 
 ------------------------------------------------------------
 三、Python 依赖包（pip 一键安装）
@@ -73,16 +80,24 @@
    - 或 OpenJDK: https://adoptium.net/
    - 配置环境变量 JAVA_HOME 和 PATH
 
-2. Hadoop（3.3.x，提供 HDFS）
+2. Hadoop（3.3.x，提供 HDFS）—— 装在 WSL（推荐）
    - 官网: https://hadoop.apache.org/releases.html
-   - 单机/伪分布式安装即可，需配置 core-site.xml、hdfs-site.xml
-   - 启动: start-dfs.cmd（Windows）/ start-dfs.sh（Linux）
-   - 默认 WebHDFS 端口: 9870（NameNode UI）、50070（旧版）
-   - REST API 端口: 9871 或 50075（DataNode，按配置）
+   - WSL 里装 JDK + Hadoop，配置 core-site.xml、hdfs-site.xml
+   - 启动: start-dfs.sh，默认 WebHDFS 端口: 9870（NameNode UI）
+   - WSL2 会自动把端口映射到 Windows localhost，Windows 直接访问
+     http://localhost:9870 即可（无需 winutils）
+   - 简要安装步骤（WSL 终端）：
+        sudo apt update && sudo apt install -y openjdk-8-jdk
+        解压 hadoop-3.3.x.tar.gz 到 ~/hadoop
+        配置 ~/hadoop/etc/hadoop/{core-site,hdfs-site}.xml
+        export HADOOP_HOME=~/hadoop && export PATH=$PATH:$HADOOP_HOME/bin
+        hdfs namenode -format && start-dfs.sh
 
-3. Spark（3.5.x，与 pyspark 版本一致）
-   - 官网: https://spark.apache.org/downloads.html
-   - 选 "Pre-built for Apache Hadoop 3.3 and later" 版
+3. Spark（3.5.x）—— 可选，日常开发可不装
+   - pyspark 是 Python 包，自带 JVM 和 Spark 内核，
+     本地模式 master("local[*]") 运行时无需单独安装 Spark
+   - 只有部署到集群时才需要装 Spark 服务端
+   - 若装，选 "Pre-built for Apache Hadoop 3.3 and later" 版
    - 配置环境变量 SPARK_HOME、PYSPARK_PYTHON
 
 4. 数据库（用户登录/注册必需，见下方"两套存储"说明）
@@ -122,15 +137,19 @@
    - 密码自动加盐哈希存储，不存明文
 
 ------------------------------------------------------------
-六、Windows 特有配置（重点，否则 HDFS 会报错）
+六、WSL 与 Windows 的协作（本方案核心架构）
 ------------------------------------------------------------
-Windows 下连接 Hadoop/HDFS 必须安装 winutils：
-1. 下载 winutils.exe、hadoop.dll（与 Hadoop 版本匹配）
-   - 仓库: https://github.com/cdarlint/winutils
-2. 放到 Hadoop 的 bin 目录（如 D:\hadoop\bin\）
-3. 设置环境变量：
-   - HADOOP_HOME = D:\hadoop
-   - PATH 添加 %HADOOP_HOME%\bin
+1. 分工
+   - WSL（Linux）：只负责跑 Hadoop(HDFS)
+   - Windows：跑 Python 爬虫、PySpark 清洗、Django 网站
+2. 通信方式：全部走 WebHDFS（HTTP 协议）
+   - Windows 代码里用 hdfs.InsecureClient('http://localhost:9870', user='...')
+   - WSL2 自动把 WSL 端口映射到 Windows localhost，无需额外配置
+   - 因此 Windows 侧【不需要】winutils.exe、hadoop.dll
+3. 前提：WSL 里 Hadoop 必须启动（start-dfs.sh），且 Windows 能 ping 通
+   http://localhost:9870（浏览器能打开 HDFS 界面即成功）
+4. 若以后要在 Windows 侧用 PySpark 直接读 hdfs:// 协议（非 WebHDFS），
+   需要 HADOOP_HOME + winutils；本方案统一走 WebHDFS 即可避免此问题
 
 ------------------------------------------------------------
 七、前端可视化依赖
@@ -166,13 +185,17 @@ DJango/
 └── requirements.txt
 
 ------------------------------------------------------------
-九、环境变量配置示例（Windows 系统变量）
+九、环境变量配置
 ------------------------------------------------------------
-JAVA_HOME       = C:\Program Files\Java\jdk1.8.0_xxx
-HADOOP_HOME     = D:\hadoop
-SPARK_HOME      = D:\spark
-PYSPARK_PYTHON  = C:\Users\43478\anaconda3\envs\weather\python.exe
-PATH            添加: %JAVA_HOME%\bin; %HADOOP_HOME%\bin; %SPARK_HOME%\bin
+Windows 系统变量：
+    JAVA_HOME       = C:\Program Files\Java\jdk1.8.0_xxx
+    PYSPARK_PYTHON  = C:\Users\43478\anaconda3\envs\weather\python.exe
+    PATH            添加: %JAVA_HOME%\bin
+
+WSL 内（写入 ~/.bashrc）：
+    export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+    export HADOOP_HOME=/home/<用户名>/hadoop
+    export PATH=$PATH:$HADOOP_HOME/bin:$HADOOP_HOME/sbin
 
 注意：PYSPARK_PYTHON 填 conda weather 环境的 python 实际路径，
      查看方法：conda activate weather 后执行  where python
@@ -180,23 +203,30 @@ PATH            添加: %JAVA_HOME%\bin; %HADOOP_HOME%\bin; %SPARK_HOME%\bin
 ------------------------------------------------------------
 十、验证安装是否成功
 ------------------------------------------------------------
+Windows（conda activate weather 后）：
 1. java -version                          # 显示 JDK 版本
-2. hadoop version                         # 显示 Hadoop 版本
-3. spark-shell --version                  # 显示 Spark 版本
-4. 启动 HDFS 后访问 http://localhost:9870  # 能看到 HDFS 界面
-5. python -c "import pyspark; print(pyspark.__version__)"
-6. python -c "import django; print(django.get_version())"
-7. python -c "from hdfs import InsecureClient; print('hdfs ok')"
+2. python -c "import pyspark; print(pyspark.__version__)"
+3. python -c "import django; print(django.get_version())"
+4. python -c "from hdfs import InsecureClient; print('hdfs ok')"
+
+WSL：
+5. hadoop version                         # 显示 Hadoop 版本
+6. 启动 HDFS 后 Windows 浏览器访问 http://localhost:9870 能看到 HDFS 界面
 
 ------------------------------------------------------------
 十一、常见坑提醒
 ------------------------------------------------------------
-1. pyspark 与 Spark 版本必须一致，否则报 "Spark version mismatch"。
-2. Windows 不装 winutils 会报 "Could not locate executable ... winutils.exe"。
-3. HDFS 上传前先启动 NameNode/DataNode（start-dfs）。
+1. pyspark 本地模式无需单独装 Spark；若装了 Spark，版本必须与
+   pyspark 一致，否则报 "Spark version mismatch"。
+2. Windows 侧用 hdfs 库（WebHDFS）访问 HDFS 无需 winutils；
+   若用 pyspark 直接读 hdfs:// 报 "winutils.exe" 错误，
+   改为通过 WebHDFS 读，或在 Windows 配置 HADOOP_HOME + winutils。
+3. HDFS 上传前先启动 WSL 里的 NameNode/DataNode（start-dfs.sh）。
 4. 爬虫采集要遵守目标网站 robots.txt，控制请求频率。
 5. Django 读取 HDFS 数据用 hdfs.InsecureClient('http://localhost:9870', user='hadoop')
    注意 WebHDFS 端口按实际配置填写。
 6. 如果内存小，PySpark 可在本地模式运行：
    spark = SparkSession.builder.master("local[*]").appName("weather").getOrCreate()
+7. WSL2 端口映射：一般自动生效；若 localhost 不通，可在 WSL 内执行
+   ip addr 取 WSL IP，或用 netsh portproxy 手动映射。
 ============================================================

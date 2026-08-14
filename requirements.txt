@@ -3,7 +3,7 @@
 # 运行环境要求：
 #   - conda 环境 weather（Python 3.10，支持 3.8~3.11）
 #   - JDK 8 / 11 / 17
-#   - Hadoop 3.3.x（HDFS）+ Spark 3.5.x（Windows 需 winutils）
+#   - Hadoop 3.3.x（HDFS，部署在 WSL）+ Spark 3.5.x（可选，本地模式可不装）
 #   - pyspark 版本必须与 Spark 版本严格一致
 # 安装：pip install -r requirements.txt
 # ============================================================
@@ -37,3 +37,7 @@ python-dotenv>=1.0.0
 # ===== Redis 缓存（可选，加速用） =====
 redis>=5.0.0
 django-redis>=5.4.0
+
+# ===== 开发调试工具（可选，非运行必需） =====
+# jupyterlab>=4.0.0            # Jupyter 交互式开发（调试爬虫/PySpark 用）
+# ipykernel>=6.25.0            # 让 PyCharm/VSCode 支持 Notebook

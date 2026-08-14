@@ -1,0 +1,21 @@
+# ===== Python 缓存 =====
+__pycache__/
+*.pyc
+*.pyo
+
+# ===== 虚拟环境 =====
+venv/
+.venv/
+env/
+
+# ===== IDE 配置 =====
+.idea/
+.vscode/
+
+# ===== 运行产物 =====
+*.log
+db.sqlite3
+
+# ===== 系统文件 =====
+Thumbs.db
+.DS_Store
