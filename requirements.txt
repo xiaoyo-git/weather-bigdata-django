@@ -1,0 +1,39 @@
+# ============================================================
+# 全国天气数据爬取与可视化项目 依赖清单
+# 运行环境要求：
+#   - conda 环境 weather（Python 3.10，支持 3.8~3.11）
+#   - JDK 8 / 11 / 17
+#   - Hadoop 3.3.x（HDFS）+ Spark 3.5.x（Windows 需 winutils）
+#   - pyspark 版本必须与 Spark 版本严格一致
+# 安装：pip install -r requirements.txt
+# ============================================================
+
+# ===== 爬虫采集 =====
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+pandas>=2.0.0
+numpy>=1.24.0
+scrapy>=2.11.0
+apscheduler>=3.10.0
+
+# ===== HDFS 文件上传 / 读取 =====
+hdfs>=2.7.0
+pyhdfs>=0.2.3
+
+# ===== PySpark 数据处理（与 Spark 版本保持一致） =====
+pyspark==3.5.0
+
+# ===== Django Web 框架 =====
+Django>=4.2.0
+Pillow>=10.0.0
+python-dotenv>=1.0.0
+
+# ===== 数据库驱动（按需选择） =====
+# SQLite（Django 默认，零配置，无需额外安装）
+# MySQL（生产推荐）：mysqlclient>=2.2.0  或  pymysql>=1.1.0
+# PostgreSQL：psycopg2-binary>=2.9.0
+
+# ===== Redis 缓存（可选，加速用） =====
+redis>=5.0.0
+django-redis>=5.4.0
