@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}城市详情 · 全国天气数据可视化{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-kicker">城市分析</div>
+  <h1 class="page-title">未来 7 天天气趋势</h1>
+  <p class="page-desc">选择城市查看预报序列与规则式出行提示</p>
+
+  <div class="ctrl">
+    <label for="citySel">城市</label>
+    <select id="citySel" onchange="if(this.value)location.href='/city/'+this.value+'/'">
+      {% for c in cities %}
+      <option value="{{ c.code }}" {% if c.code == code %}selected{% endif %}>{{ c.name }}（{{ c.province }}）</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div id="todayCard" class="grid cols3" style="display:none;margin-bottom:26px">
+    <div class="card stat"><div class="v" id="t-temp">—<small>°C</small></div>
+      <div class="k" id="t-city">—</div><div class="s" id="t-weather">—</div></div>
+    <div class="card stat"><div class="v" id="t-aqi">—<small>AQI</small></div>
+      <div class="k">空气质量</div><div class="s" id="t-aqilevel">—</div></div>
+    <div class="card stat"><div class="v" id="t-hum" style="font-size:30px;padding-top:8px">—<small>%</small></div>
+      <div class="k">湿度 · 气压</div><div class="s" id="t-wind">—</div></div>
+  </div>
+
+  <div class="grid" style="margin-bottom:26px">
+    <div class="card full">
+      <h2>温度趋势（最高 / 最低温）</h2>
+      <div class="hint" id="chartHint">—</div>
+      <div id="tempChart" class="chart chart-md"></div>
+    </div>
+    <div class="card full" id="dayListCard" style="display:none">
+      <h2>逐日预报</h2>
+      <div id="dayList" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+(function(){
+  const code = '{{ code }}';
+  const WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+  const el = document.getElementById('tempChart');
+  const chart = echarts.init(el);
+  fetch('{% url "api-city" code %}').then(r => {
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(d => {
+    if(d.error){ el.innerHTML = '<div class="errbox">'+d.error+'</div>'; return; }
+    document.title = d.city.name + ' · 城市详情';
+    document.getElementById('chartHint').textContent = d.city.name + ' · 采集于 ' + d.collected_at;
+    const days = d.days;
+    const fmt = s => s.split('T')[0].slice(5);
+    const hi = days.map(x=>({date:fmt(x.date), is_today:x.is_today, name:x.weather, high:x.temp_high}));
+    chart.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{data:['最高温','最低温'],top:0,right:8},
+      grid:{left:46,right:20,top:44,bottom:30},
+      xAxis:{type:'category',data:hi.map(h=>h.date),axisLine:{lineStyle:{color:'#C9BCA2'}}},
+      yAxis:{type:'value',name:'℃',splitLine:{lineStyle:{color:'#EFE7D6'}}},
+      series:[
+        {name:'最高温',type:'line',smooth:true,data:hi.map(h=>h.high),
+         symbolSize:7,lineStyle:{width:2.6,color:'#B45309'},
+         itemStyle:{color:'#B45309'}},
+        {name:'最低温',type:'line',smooth:true,data:days.map(x=>x.temp_low),
+         symbolSize:7,lineStyle:{width:2.4,color:'#8A8E9A'},
+         itemStyle:{color:'#8A8E9A'}}
+      ]
+    });
+    // 今日概览
+    const today = days.find(x=>x.is_today) || days[0];
+    document.getElementById('todayCard').style.display='grid';
+    document.getElementById('t-city').textContent = d.city.name + ' · ' + today.date;
+    document.getElementById('t-temp').innerHTML = (today.temp_now==null?'--':today.temp_now) + '<small>°C</small>';
+    document.getElementById('t-weather').textContent = today.weather + (today.wind_dir?(' · '+today.wind_dir+(today.wind_level?today.wind_level+'级':'')):'');
+    document.getElementById('t-aqi').innerHTML = (today.aqi==null?'--':today.aqi)+'<small>AQI</small>';
+    document.getElementById('t-aqilevel').textContent = today.aqi_level || '—';
+    document.getElementById('t-hum').innerHTML = (today.humidity==null?'--':today.humidity)+'<small>%</small>';
+    document.getElementById('t-wind').textContent = '气压 ' + (today.pressure==null?'--':today.pressure) + ' hPa';
+    // 逐日卡片
+    document.getElementById('dayListCard').style.display='block';
+    const dl = document.getElementById('dayList');
+    dl.innerHTML = '<div class="grid cols3">' + days.map(x=>{
+      const d = new Date(x.date + 'T00:00:00');
+      const tips = (x.tips||[]).map(t=>'<span style="display:block;font-size:12px;color:#A16207;margin-top:3px">· '+t+'</span>').join('');
+      return '<div class="card" style="padding:18px 20px">' +
+        '<div style="font-size:13px;color:#6F675C">' + x.date + (x.is_today?'<span style="color:#B45309">（今天）</span>':' ' + WEEK[d.getDay()]) + '</div>' +
+        '<div style="font-size:15px;margin:8px 0 4px">' + (x.weather||'--') + '</div>' +
+        '<div style="font-variant-numeric:tabular-nums;color:#B45309;font-weight:600">' +
+          (x.temp_high==null?'--':x.temp_high) + '° / ' + (x.temp_low==null?'--':x.temp_low) + '°' + '</div>' +
+        '<div style="font-size:12.5px;color:#6F675C;margin-top:2px">' + (x.wind_dir||'') + (x.wind_level?x.wind_level+'级':'') + '</div>' + tips +
+      '</div>';
+    }).join('') + '</div>';
+  }).catch(e=>{ el.innerHTML='<div class="errbox">加载失败：'+e.message+'</div>'; });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+/* ==========================================================================
+   全国天气数据可视化 · 全局样式
+   设计真源：design-system/weather-viz/MASTER.md
+   风格：米色背景 / 柔和圆角 / 充足留白 / 简洁
+   ========================================================================== */
+:root{
+  --bg:#F2E7D0; --bg-soft:#EAE0C8; --card:#FFFFFF;
+  --ink:#3E3A34; --ink-soft:#6F675C; --primary:#6B6257;
+  --accent:#B45309; --border-soft:#E0D2B4;
+  --radius-card:14px; --radius-sm:8px;
+  --shadow:0 2px 6px rgba(96,78,48,.07);
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  --font-script:"Brush Script MT","Segoe Script","Snell Roundhand","Lucida Handwriting",cursive;
+  --font-kai:"KaiTi","STKaiti","华文楷体",serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-sans);
+     line-height:1.65;font-size:15px;-webkit-font-smoothing:antialiased}
+
+/* ---------- 导航 ---------- */
+.nav{background:var(--bg-soft);border-bottom:1px solid var(--border-soft)}
+.nav-inner{max-width:1180px;margin:0 auto;padding:14px 28px;display:flex;
+           align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.logo{display:flex;flex-direction:column;line-height:1.2;text-decoration:none}
+.logo-en{font-family:var(--font-script);font-size:24px;color:var(--accent);letter-spacing:.5px}
+.logo-cn{font-size:12px;color:var(--ink-soft);letter-spacing:4px;font-family:var(--font-kai);margin-top:2px}
+.nav-links{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.nav-links a,.nav-links .user{color:var(--ink-soft);text-decoration:none;font-size:14px}
+.nav-links a:hover{color:var(--accent)}
+.nav-links a.active{color:var(--accent);font-weight:600}
+.user{font-size:13px}
+.linkbtn{background:none;border:none;padding:0;font:inherit;font-size:14px;color:var(--ink-soft);
+        cursor:pointer;font-family:inherit}
+.linkbtn:hover{color:var(--accent)}
+
+/* ---------- 主体 ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:44px 28px 70px}
+.page-kicker{font-size:14px;color:var(--ink-soft);margin-bottom:4px}
+.page-title{font-size:25px;font-weight:600;margin-bottom:6px;letter-spacing:.3px}
+.page-desc{font-size:14px;color:var(--ink-soft);margin-bottom:34px}
+
+/* ---------- 卡片 ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
+.grid.cols3{grid-template-columns:repeat(3,1fr)}
+.grid .full{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--border-soft);
+      border-radius:var(--radius-card);padding:26px 28px;box-shadow:var(--shadow)}
+.card h2{font-size:16px;font-weight:600;margin-bottom:4px}
+.card .hint{font-size:12.5px;color:var(--ink-soft);margin-bottom:16px}
+
+/* 统计小卡 */
+.stat{display:flex;flex-direction:column;justify-content:center;min-height:118px}
+.stat .v{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat .v small{font-size:15px;color:var(--accent)}
+.stat .k{font-size:13px;color:var(--ink-soft);margin-top:8px}
+.stat .s{font-size:12.5px;color:var(--accent);margin-top:4px}
+
+/* ---------- 表格 ---------- */
+.table-card{padding:22px 0 10px}
+table.data{width:100%;border-collapse:collapse;font-size:13.8px}
+table.data th{color:var(--ink-soft);font-weight:500;text-align:left;padding:9px 14px;
+              border-bottom:1px solid var(--border-soft);white-space:nowrap}
+table.data td{padding:12px 14px;border-bottom:1px solid #F1E9D8;white-space:nowrap}
+table.data tbody tr:hover td{background:#FFFBEF}
+table.data .num{font-variant-numeric:tabular-nums}
+/* 分页 */
+.pagination{display:flex;justify-content:space-between;align-items:center;gap:14px;
+            padding:18px 14px 6px;font-size:13px;color:var(--ink-soft);flex-wrap:wrap}
+.pagination .pages{display:flex;gap:6px;align-items:center}
+.pagination a,.pagination span.page{display:inline-block;padding:5px 11px;border:1px solid var(--border-soft);
+            border-radius:var(--radius-sm);color:var(--ink-soft);text-decoration:none;background:#fff}
+.pagination a:hover{color:var(--accent);border-color:var(--accent)}
+.pagination .cur{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ---------- 表单控件（筛选/城市切换） ---------- */
+.ctrl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+.ctrl label{font-size:13.5px;color:var(--ink-soft)}
+input[type=text],input[type=search],select{
+  padding:9px 13px;border:1px solid var(--border-soft);border-radius:var(--radius-sm);
+  font-size:14px;font-family:inherit;background:#FFFBEF;color:var(--ink);min-width:200px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+.btn{background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);
+     padding:9px 22px;font-size:14px;cursor:pointer;font-family:inherit}
+.btn:hover{background:#57504a}
+
+/* ---------- 图表 ---------- */
+.chart{width:100%}
+.chart-lg{height:560px}
+.chart-md{height:380px}
+.chart-sm{height:340px}
+.loading{color:var(--ink-soft);font-size:14px;padding:60px 0;text-align:center}
+.errbox{background:#FFF7ED;border:1px solid #EFD0A8;color:#92400E;border-radius:var(--radius-sm);
+        padding:12px 16px;font-size:13.5px;margin:10px 0}
+
+/* ---------- 页脚 ---------- */
+.foot{border-top:1px solid var(--border-soft);background:var(--bg-soft)}
+.foot-inner{max-width:1180px;margin:0 auto;padding:22px 28px;color:var(--ink-soft);
+            font-size:12.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+@media (max-width:900px){
+  .grid,.grid.cols3{grid-template-columns:1fr}
+  .nav-inner{padding:12px 18px}
+  .wrap{padding:32px 18px 56px}
+}

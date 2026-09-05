@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}数据表格 · 全国天气数据可视化{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-kicker">明细查询</div>
+  <h1 class="page-title">全国城市天气明细</h1>
+  <p class="page-desc">每座城市最新一批实况，共 {{ count }} 条</p>
+
+  <form method="get" class="ctrl" action="{% url 'table' %}">
+    <label for="name">城市筛选</label>
+    <input type="text" name="name" id="name" value="{{ name }}" placeholder="输入城市名，如 北京">
+    <button class="btn" type="submit">筛选</button>
+    {% if name %}<a href="{% url 'table' %}" style="color:#6F675C;font-size:13.5px">清除</a>{% endif %}
+  </form>
+
+  <div class="card table-card">
+    <table class="data">
+      <thead>
+        <tr><th>城市</th><th>省份</th><th>天气</th><th>实时温(℃)</th><th>最高/最低</th>
+            <th>湿度(%)</th><th>风向</th><th>AQI</th><th>等级</th><th>更新时间</th></tr>
+      </thead>
+      <tbody>
+        {% for r in page.object_list %}
+        <tr>
+          <td><a href="{% url 'city' code=r.code %}" style="color:#B45309;text-decoration:none">{{ r.name }}</a></td>
+          <td>{{ r.province }}</td>
+          <td>{{ r.weather }}</td>
+          <td class="num">{{ r.temp_now|default:"--" }}</td>
+          <td class="num">{{ r.temp_high|default:"--" }} / {{ r.temp_low|default:"--" }}</td>
+          <td class="num">{{ r.humidity|default:"--" }}</td>
+          <td>{{ r.wind_dir }}{% if r.wind_level %}{{ r.wind_level }}级{% endif %}</td>
+          <td class="num">{{ r.aqi|default:"--" }}</td>
+          <td>{{ r.aqi_level|default:"--" }}</td>
+          <td>{{ r.collected_at }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" style="text-align:center;color:#6F675C;padding:32px">没有匹配的数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if page.paginator.num_pages > 1 %}
+    <div class="pagination">
+      <span>共 {{ count }} 条 · 第 {{ page.number }}/{{ page.paginator.num_pages }} 页</span>
+      <span class="pages">
+        {% if page.has_previous %}
+          <a href="?page={{ page.previous_page_number }}{% if name %}&name={{ name|urlencode }}{% endif %}">上一页</a>
+        {% endif %}
+        {% for n in page.paginator.page_range %}
+          {% if n == page.number %}
+            <span class="page cur">{{ n }}</span>
+          {% elif n >= page.number|add:-2 and n <= page.number|add:2 %}
+            <a href="?page={{ n }}{% if name %}&name={{ name|urlencode }}{% endif %}">{{ n }}</a>
+          {% endif %}
+        {% endfor %}
+        {% if page.has_next %}
+          <a href="?page={{ page.next_page_number }}{% if name %}&name={{ name|urlencode }}{% endif %}">下一页</a>
+        {% endif %}
+      </span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -14,10 +14,24 @@ import pandas as pd
 
 # CSV 列定义（顺序固定）
 CSV_COLUMNS = [
-    "city_code", "city_name", "province", "lon", "lat",
-    "date", "is_today",
-    "weather", "temp_high", "temp_low", "wind_dir", "wind_level", "rain_prob",
-    "temp_now", "humidity", "pressure", "aqi", "aqi_level",
+    "city_code",
+    "city_name",
+    "province",
+    "lon",
+    "lat",
+    "date",
+    "is_today",
+    "weather",
+    "temp_high",
+    "temp_low",
+    "wind_dir",
+    "wind_level",
+    "rain_prob",
+    "temp_now",
+    "humidity",
+    "pressure",
+    "aqi",
+    "aqi_level",
     "collect_time",
 ]
 
@@ -34,28 +48,30 @@ def city_to_rows(city_data):
     forecast = city_data.get("forecast") or []
 
     for index, day in enumerate(forecast):
-        rows.append({
-            "city_code": city_data["code"],
-            "city_name": city_data["name"],
-            "province": city_data["province"],
-            "lon": city_data["lon"],
-            "lat": city_data["lat"],
-            "date": day.get("date"),
-            "is_today": 1 if index == 0 else 0,   # 第一条为今天
-            "weather": day.get("weather"),
-            "temp_high": day.get("temp_high"),
-            "temp_low": day.get("temp_low"),
-            "wind_dir": day.get("wind_dir"),
-            "wind_level": day.get("wind_level"),
-            "rain_prob": day.get("rain_prob"),
-            # 实时数据只在"今天"这一行写入
-            "temp_now": realtime.get("temp_now") if index == 0 else None,
-            "humidity": realtime.get("humidity") if index == 0 else None,
-            "pressure": realtime.get("pressure") if index == 0 else None,
-            "aqi": realtime.get("aqi") if index == 0 else None,
-            "aqi_level": realtime.get("aqi_level") if index == 0 else None,
-            "collect_time": city_data.get("collect_time"),
-        })
+        rows.append(
+            {
+                "city_code": city_data["code"],
+                "city_name": city_data["name"],
+                "province": city_data["province"],
+                "lon": city_data["lon"],
+                "lat": city_data["lat"],
+                "date": day.get("date"),
+                "is_today": 1 if index == 0 else 0,  # 第一条为今天
+                "weather": day.get("weather"),
+                "temp_high": day.get("temp_high"),
+                "temp_low": day.get("temp_low"),
+                "wind_dir": day.get("wind_dir"),
+                "wind_level": day.get("wind_level"),
+                "rain_prob": day.get("rain_prob"),
+                # 实时数据只在"今天"这一行写入
+                "temp_now": realtime.get("temp_now") if index == 0 else None,
+                "humidity": realtime.get("humidity") if index == 0 else None,
+                "pressure": realtime.get("pressure") if index == 0 else None,
+                "aqi": realtime.get("aqi") if index == 0 else None,
+                "aqi_level": realtime.get("aqi_level") if index == 0 else None,
+                "collect_time": city_data.get("collect_time"),
+            }
+        )
     return rows
 
 

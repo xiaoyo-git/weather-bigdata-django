@@ -15,25 +15,45 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 import pandas as pd  # noqa: E402
 
-from crawler.data_clean import CSV_COLUMNS          # noqa: E402
-from spark_job.clean_statistics import (            # noqa: E402
-    get_spark_session, load_raw_csv, clean_data, compute_statistics, save_statistics,
+from crawler.data_clean import CSV_COLUMNS  # noqa: E402
+from spark_job.clean_statistics import (  # noqa: E402
+    get_spark_session,
+    load_raw_csv,
+    clean_data,
+    compute_statistics,
+    save_statistics,
 )
 
 
-def _row(code, name, date, is_today, weather, high, low, wind=3, humidity=None, aqi=None):
+def _row(
+    code, name, date, is_today, weather, high, low, wind=3, humidity=None, aqi=None
+):
     """构造一行样本数据（字段与第一阶段 CSV 一致）。"""
     return {
-        "city_code": code, "city_name": name, "province": name,
-        "lon": 116.0, "lat": 39.0,
-        "date": date, "is_today": is_today, "weather": weather,
-        "temp_high": high, "temp_low": low, "wind_dir": "南风", "wind_level": wind,
-        "rain_prob": None, "temp_now": None, "humidity": humidity,
-        "pressure": 1000, "aqi": aqi, "aqi_level": None,
+        "city_code": code,
+        "city_name": name,
+        "province": name,
+        "lon": 116.0,
+        "lat": 39.0,
+        "date": date,
+        "is_today": is_today,
+        "weather": weather,
+        "temp_high": high,
+        "temp_low": low,
+        "wind_dir": "南风",
+        "wind_level": wind,
+        "rain_prob": None,
+        "temp_now": None,
+        "humidity": humidity,
+        "pressure": 1000,
+        "aqi": aqi,
+        "aqi_level": None,
         "collect_time": "2026-08-14 17:00:00",
     }
 
@@ -42,7 +62,7 @@ def _row(code, name, date, is_today, weather, high, low, wind=3, humidity=None, 
 SAMPLE_ROWS = [
     _row("101010100", "北京", "2026-08-14", 1, "晴", 30, 20, humidity=50, aqi=80),
     _row("101010100", "北京", "2026-08-15", 0, "晴", 32, 21, wind=4),
-    _row("101010100", "北京", "2026-08-16", 0, "雨", 100, 20, wind=5),   # 高温异常
+    _row("101010100", "北京", "2026-08-16", 0, "雨", 100, 20, wind=5),  # 高温异常
     _row("101020100", "上海", "2026-08-14", 1, "雨", 28, 26, humidity=86, aqi=18),
     _row("101020100", "上海", "2026-08-15", 0, "雨", 29, 26),
     _row("101020100", "上海", "2026-08-16", 0, "多云", 31, 26),
@@ -59,15 +79,19 @@ def _pandas_reference(csv_path):
     pdf = pdf[pdf["aqi"].isna() | pdf["aqi"].between(0, 500)]
     pdf = pdf[pdf["wind_level"].isna() | pdf["wind_level"].between(0, 17)]
     pdf["temp_avg"] = (pdf["temp_high"] + pdf["temp_low"]) / 2
-    ref = pdf.groupby(["city_code", "city_name"]).agg(
-        avg_temp=("temp_avg", lambda s: round(s.mean(), 2)),
-        max_temp=("temp_high", "max"),
-        min_temp=("temp_low", "min"),
-        avg_humidity=("humidity", lambda s: round(s.mean(), 2)),
-        avg_aqi=("aqi", lambda s: round(s.mean(), 2)),
-        max_wind_level=("wind_level", "max"),
-        sample_count=("temp_avg", "count"),
-    ).reset_index()
+    ref = (
+        pdf.groupby(["city_code", "city_name"])
+        .agg(
+            avg_temp=("temp_avg", lambda s: round(s.mean(), 2)),
+            max_temp=("temp_high", "max"),
+            min_temp=("temp_low", "min"),
+            avg_humidity=("humidity", lambda s: round(s.mean(), 2)),
+            avg_aqi=("aqi", lambda s: round(s.mean(), 2)),
+            max_wind_level=("wind_level", "max"),
+            sample_count=("temp_avg", "count"),
+        )
+        .reset_index()
+    )
     return ref
 
 
@@ -80,7 +104,8 @@ class TestCleanStatistics(unittest.TestCase):
         cls.tmpdir = tempfile.mkdtemp()
         cls.sample_csv = os.path.join(cls.tmpdir, "sample_raw.csv")
         pd.DataFrame(SAMPLE_ROWS, columns=CSV_COLUMNS).to_csv(
-            cls.sample_csv, index=False, encoding="utf-8-sig")
+            cls.sample_csv, index=False, encoding="utf-8-sig"
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -100,13 +125,15 @@ class TestCleanStatistics(unittest.TestCase):
         result = compute_statistics(cleaned).toPandas()
         ref = _pandas_reference(self.sample_csv)
 
-        self.assertEqual(len(result), 2)   # 两个城市
+        self.assertEqual(len(result), 2)  # 两个城市
 
         for _, ref_row in ref.iterrows():
             city = ref_row["city_name"]
             got = result[result["city_name"] == city].iloc[0]
             for col in ("avg_temp", "avg_humidity", "avg_aqi"):
-                self.assertAlmostEqual(got[col], ref_row[col], places=2, msg=f"{city}.{col}")
+                self.assertAlmostEqual(
+                    got[col], ref_row[col], places=2, msg=f"{city}.{col}"
+                )
             for col in ("max_temp", "min_temp", "max_wind_level"):
                 self.assertEqual(got[col], ref_row[col], msg=f"{city}.{col}")
             self.assertEqual(got["sample_count"], ref_row["sample_count"])

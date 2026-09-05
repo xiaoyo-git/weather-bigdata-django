@@ -1,0 +1,43 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}全国天气数据可视化{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="{% url 'home' %}">
+      <span class="logo-en">Atlas Weather</span>
+      <span class="logo-cn">全国天气数据可视化</span>
+    </a>
+    <div class="nav-links">
+      <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>全国地图</a>
+      <a href="{% url 'city' code='101010100' %}" {% if request.resolver_match.url_name == 'city' %}class="active"{% endif %}>城市详情</a>
+      <a href="{% url 'rankings' %}" {% if request.resolver_match.url_name == 'rankings' %}class="active"{% endif %}>全国排行</a>
+      <a href="{% url 'table' %}" {% if request.resolver_match.url_name == 'table' %}class="active"{% endif %}>数据表格</a>
+      <span class="user">{{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}" style="display:inline;margin:0">
+        {% csrf_token %}
+        <button type="submit" name="logout" class="linkbtn">退出登录</button>
+      </form>
+    </div>
+  </div>
+</nav>
+{% endif %}
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  <div class="foot-inner">
+    <span>全国天气数据爬取与可视化 · Django + ECharts</span>
+    <span>数据来源：中国天气网 · 每日定时采集</span>
+  </div>
+</footer>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

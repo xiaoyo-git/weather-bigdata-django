@@ -19,3 +19,12 @@ db.sqlite3
 # ===== 系统文件 =====
 Thumbs.db
 .DS_Store
+
+# ===== 本地 agent 工作区（不推送到公开仓库） =====
+.rivet/
+.rivet.md
+.rivet-config.json
+AGENTS.md
+
+# ===== 数据备份 =====
+*.bak*

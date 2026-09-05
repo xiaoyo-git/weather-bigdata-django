@@ -27,15 +27,16 @@ BASE_SK_URL = "http://d1.weather.com.cn/sk_2d/{code}.html?_={ts}"
 BASE_FORECAST_URL = "http://www.weather.com.cn/weather/{code}.shtml"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                  "AppleWebKit/537.36 (KHTML, like Gecko) "
-                  "Chrome/120.0 Safari/537.36",
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/120.0 Safari/537.36",
     "Referer": "http://www.weather.com.cn/",
 }
-RETRY_TIMES = 3          # 每个接口失败重试次数
+RETRY_TIMES = 3  # 每个接口失败重试次数
 REQUEST_INTERVAL = (1, 1.5)  # 每次请求后的随机间隔（秒）
 
 
 # ---------- 解析工具函数（纯函数，便于单元测试） ----------
+
 
 def extract_jsonp(text):
     """从 JSONP 响应中提取 JSON 数据。
@@ -46,7 +47,7 @@ def extract_jsonp(text):
     """
     text = text.strip()
     # 形式 A：直接匹配 {...}
-    match = re.search(r'=\s*(\{.*\})\s*;?\s*$', text, re.DOTALL)
+    match = re.search(r"=\s*(\{.*\})\s*;?\s*$", text, re.DOTALL)
     if match:
         try:
             return json.loads(match.group(1))
@@ -67,7 +68,34 @@ def extract_int(text):
     """从字符串中提取整数，如 '25℃' -> 25、'30%' -> 30；提取不到返回 None。"""
     if not text:
         return None
-    match = re.search(r'-?\d+', text)
+    match = re.search(r"-?\d+", text)
+    return int(match.group(0)) if match else None
+
+
+def parse_wind_level(text):
+    """解析风力等级文本为整数等级。
+
+    天气网页面的风力文本有多种写法，逐个处理：
+      '<3级'    -> 2（小于 3 级，等级代表值取 N-1）
+      '3级'     -> 3
+      '3-4级'/'3~4级'/'3～4级' -> 4（区间取上限，配合 max 统计语义）
+      解析不到   -> None
+
+    注意：不能用 extract_int（只取首个数字），否则 '<3级' 会被误存为 3。
+    """
+    if not text:
+        return None
+    s = str(text).strip()
+    # 区间写法：a-b / a~b / a～b / a到b -> 取上限 b
+    match = re.search(r"(\d+)\s*[-~～至到]\s*(\d+)", s)
+    if match:
+        return int(match.group(2))
+    # '小于 N 级'：<N -> N-1
+    match = re.search(r"<\s*(\d+)", s)
+    if match:
+        return max(0, int(match.group(1)) - 1)
+    # 单数字写法：N级 / 微风带数字
+    match = re.search(r"\d+", s)
     return int(match.group(0)) if match else None
 
 
@@ -112,7 +140,9 @@ def parse_realtime(text):
         "weather": data.get("weather"),
         "wind_dir": data.get("WD") or data.get("wind"),
         "wind_level": extract_int(data.get("WS") or data.get("winds")),
-        "humidity": extract_int(data.get("SD") or data.get("sd") or data.get("humidity")),
+        "humidity": extract_int(
+            data.get("SD") or data.get("sd") or data.get("humidity")
+        ),
         "pressure": extract_int(data.get("qy") or data.get("pressure")),
         "aqi": aqi,
         "aqi_level": aqi_level_name(aqi),
@@ -147,8 +177,8 @@ def parse_forecast_html(html, today=None):
         tem_tag = li.find("p", class_="tem")
         temp_high = temp_low = None
         if tem_tag:
-            span = tem_tag.find("span")   # 高温（部分场景可能缺失）
-            i_tag = tem_tag.find("i")     # 低温
+            span = tem_tag.find("span")  # 高温（部分场景可能缺失）
+            i_tag = tem_tag.find("i")  # 低温
             temp_high = extract_int(span.get_text()) if span else None
             temp_low = extract_int(i_tag.get_text()) if i_tag else None
 
@@ -163,22 +193,25 @@ def parse_forecast_html(html, today=None):
                     wind_dir = span["title"]
             i_tag = win_tag.find("i")
             if i_tag:
-                # 风力转成整数（如"<3级"或"3级" -> 3），方便后续统计
-                wind_level = extract_int(i_tag.get_text(strip=True))
+                # 风力转成整数等级（'<3级' -> 2、'3-4级' -> 4、'3级' -> 3）
+                wind_level = parse_wind_level(i_tag.get_text(strip=True))
 
-        forecast.append({
-            "date": the_date.isoformat(),
-            "weather": weather,
-            "temp_high": temp_high,
-            "temp_low": temp_low,
-            "wind_dir": wind_dir,
-            "wind_level": wind_level,
-            "rain_prob": None,   # 7 天页不含降水概率，保留字段占位
-        })
+        forecast.append(
+            {
+                "date": the_date.isoformat(),
+                "weather": weather,
+                "temp_high": temp_high,
+                "temp_low": temp_low,
+                "wind_dir": wind_dir,
+                "wind_level": wind_level,
+                "rain_prob": None,  # 7 天页不含降水概率，保留字段占位
+            }
+        )
     return forecast
 
 
 # ---------- 爬虫主类 ----------
+
 
 class WeatherSpider:
     """中国天气网爬虫：负责请求接口并返回整理好的数据。"""
@@ -225,7 +258,7 @@ class WeatherSpider:
         forecast = self._fetch_forecast(code)
         collect_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        result = dict(city)          # 复制城市信息（code/name/province/lon/lat）
+        result = dict(city)  # 复制城市信息（code/name/province/lon/lat）
         result["collect_time"] = collect_time
         result["realtime"] = realtime
         result["forecast"] = forecast

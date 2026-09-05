@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}全国排行 · 全国天气数据可视化{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-kicker">统计分析</div>
+  <h1 class="page-title">全国城市排行</h1>
+  <p class="page-desc">基于各城市最新一批预报聚合</p>
+  <div class="grid">
+    <div class="card full">
+      <h2>平均气温排行 TOP 10（高 → 低）</h2>
+      <div class="hint">7 天内每日（最高温+最低温）/2 的均值 · 仅展示前 10 名</div>
+      <div id="tempRank" class="chart chart-lg"></div>
+    </div>
+    <div class="card full">
+      <h2>空气质量排行 TOP 10（优 → 差）</h2>
+      <div class="hint">实时 AQI，越低空气质量越好 · 仅展示前 10 名</div>
+      <div id="aqiRank" class="chart chart-lg"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+(function(){
+  function hbar(elId, rows, valKey, color, suffix, reverse){
+    const el = document.getElementById(elId);
+    const c = echarts.init(el);
+    // 竖排：均温高在前 → data 已是高到低
+    c.setOption({
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>p[0].name+'：<b>'+p[0].value+(suffix||'')+'</b>'},
+      grid:{left:56,right:30,top:12,bottom:30},
+      xAxis:{type:'value',splitLine:{lineStyle:{color:'#EFE7D6'}},name:suffix||''},
+      yAxis:{type:'category',data:rows.map(r=>r.name),inverse:reverse||false,
+             axisLine:{lineStyle:{color:'#C9BCA2'}}},
+      series:[{type:'bar',data:rows.map(r=>r[valKey]),barWidth:'55%',
+               itemStyle:{color:color,borderRadius:[0,7,7,0]},
+               label:{show:true,position:'right',formatter:p=>p.value==null?'--':p.value}}]
+    });
+  }
+  fetch('/api/rankings').then(r=>r.json()).then(d => {
+    hbar('tempRank', d.temp.slice(0,10), 'avg_temp', '#B45309', ' ℃', false);
+    hbar('aqiRank',  d.aqi.slice(0,10),  'aqi',      '#78716C', ' AQI', false);
+  }).catch(()=>{});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · 全国天气数据可视化</title>
+<style>
+  body{background:#F2E7D0;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;color:#3E3A34}
+  .card{background:#fff;border:1px solid #E0D2B4;border-radius:14px;padding:40px 48px;
+        width:340px;box-shadow:0 2px 6px rgba(96,78,48,.07)}
+  h1{font-size:15px;font-weight:600;color:#6F675C;margin:0 0 6px;letter-spacing:2px}
+  .brand{font-size:24px;margin:0 0 26px;letter-spacing:.5px}
+  .brand b{color:#B45309}
+  form p{margin:0 0 14px}
+  label{display:block;font-size:13px;color:#6F675C;margin-bottom:6px}
+  input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:10px 12px;
+        border:1px solid #E0D2B4;border-radius:8px;font-size:14px;background:#FFFBEF}
+  input:focus{outline:2px solid #B45309;outline-offset:0;border-color:#B45309}
+  button{width:100%;background:#6B6257;color:#fff;border:none;border-radius:8px;
+         padding:11px;font-size:14px;cursor:pointer;margin-top:6px}
+  button:hover{background:#57504a}
+  .err{color:#A16207;font-size:13px;margin:10px 0 0}
+</style>
+</head>
+<body>
+  <form class="card" method="post" action="{% url 'login' %}">
+    {% csrf_token %}
+    <h1>全国天气数据可视化</h1>
+    <p class="brand">天气 · 可视<b>云图</b></p>
+    {{ form.as_p }}
+    <button type="submit">登 录</button>
+    {% if form.errors %}<p class="err">用户名或密码不正确，请重试</p>{% endif %}
+    <input type="hidden" name="next" value="{{ next }}">
+  </form>
+</body>
+</html>

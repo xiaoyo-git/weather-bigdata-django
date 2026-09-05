@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}全国地图 · 全国天气数据可视化{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="page-kicker">首页 · 今日实况</div>
+  <h1 class="page-title">全国实时气温分布</h1>
+  <p class="page-desc">省份颜色 = 该省实时温度（每省以省会/直辖市代表）· 点击省份查看 7 天详情</p>
+
+  <div class="grid cols3" style="margin-bottom:26px">
+    <div class="card stat">
+      {% if hottest %}
+      <div class="v">{{ hottest.temp_now|floatformat:1 }}<small>°C</small></div>
+      <div class="k">当前最热 — {{ hottest.name }}</div>
+      <div class="s">{{ hottest.weather }} · 湿度 {{ hottest.humidity|floatformat:0 }}%</div>
+      {% else %}<div class="v">—</div><div class="k">暂无温度数据</div>{% endif %}
+    </div>
+    <div class="card stat">
+      {% if coolest %}
+      <div class="v">{{ coolest.temp_now|floatformat:1 }}<small>°C</small></div>
+      <div class="k">当前最凉 — {{ coolest.name }}</div>
+      <div class="s">{{ coolest.weather }} · 湿度 {{ coolest.humidity|floatformat:0 }}%</div>
+      {% else %}<div class="v">—</div><div class="k">暂无温度数据</div>{% endif %}
+    </div>
+    <div class="card stat">
+      {% if cleanest %}
+      <div class="v">{{ cleanest.aqi|floatformat:0 }}<small>AQI</small></div>
+      <div class="k">空气最好 — {{ cleanest.name }}</div>
+      <div class="s">{{ cleanest.aqi_level }}</div>
+      {% else %}<div class="v">—</div><div class="k">暂无 AQI 数据</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>实时气温分布（省级）</h2>
+    <div class="hint">{{ city_count }} 城 · 颜色映射实时温度（℃）· 无数据区域为浅米色</div>
+    <div id="chinaMap" class="chart chart-lg"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+(function(){
+  const el = document.getElementById('chinaMap');
+  if(!el) return;
+  const chart = echarts.init(el);
+  // 归一化 GeoJSON 省名后缀：北京市/黑龙江省/内蒙古自治区/广西壮族自治区 → 北京/黑龙江/内蒙古/广西
+  function normName(n){
+    return String(n)
+      .replace('维吾尔自治区','').replace('壮族自治区','').replace('回族自治区','')
+      .replace('特别行政区','').replace('自治区','')
+      .replace('省','').replace('市','');
+  }
+  Promise.all([
+    fetch('{% url "api-map" %}').then(r=>r.json()),
+    fetch('{% static "js/china.json" %}').then(r=>r.json())
+  ]).then(([data, geo]) => {
+    echarts.registerMap('china', geo);
+    // 按省份聚合温度（31 城每省以采集城市代表），记录代表城市用于点击跳转
+    const prov = {};                       // province名(无后缀) -> {temp, code, city, ...}
+    data.points.forEach(p => {
+      if(p.temp_now == null) return;
+      if(!prov[p.province]) prov[p.province] = {sum:0, n:0, code:p.code, city:p.name, weather:p.weather, aqi:p.aqi, wind:(p.wind_dir||'')+(p.wind_level?p.wind_level+'级':'')};
+      const o = prov[p.province];
+      o.sum += p.temp_now; o.n += 1;
+    });
+    const mapData = geo.features
+      .map(f => ({ name: f.properties.name, key: normName(f.properties.name) }))
+      .filter(f => prov[f.key])
+      .map(f => {
+        const o = prov[f.key];
+        return {
+          name: f.name,                                  // GeoJSON 原名（含省/市后缀）
+          value: +((o.sum / o.n).toFixed(1)),
+          code: o.code, city: o.city, weather: o.weather,
+          aqi: o.aqi, wind: o.wind,
+        };
+      });
+    chart.setOption({
+      tooltip: {
+        trigger:'item',
+        formatter: p => {
+          const d = p.data;
+          if(!d) return '';
+          const head = `<b>${d.name}</b>`;
+          if(d.city) return head + `<br/>实时温度 <b>${d.value}℃</b><br/>${d.city} · ${d.weather||'--'}${d.wind?(' · '+d.wind):''}<br/>AQI ${d.aqi==null?'--':d.aqi}<br/><span style="color:#A16207">点击查看 7 天详情</span>`;
+          return head + '<br/>暂无采集数据';
+        }
+      },
+      visualMap: {
+        type:'continuous', min:-10, max:40,
+        text:['高温','低温'], calculable:true, orient:'horizontal',
+        left:'center', bottom:8, itemWidth:14, itemHeight:130,
+        textStyle:{color:'#6F675C', fontSize:12},
+        inRange:{color:['#4C6B8A','#8F9A86','#C9A56B','#D97706','#B45309']}
+      },
+      series: [{
+        type:'map', map:'china', roam:true, zoom:1.08,
+        data: mapData,
+        label:{show:false},
+        itemStyle:{areaColor:'#EFE6D2', borderColor:'#E0D2B4', borderWidth:.7},
+        emphasis:{ label:{show:true, color:'#4A3B2A', fontSize:12},
+                   itemStyle:{shadowBlur:6, shadowColor:'rgba(0,0,0,.15)'} },
+        select:{disabled:true}
+      }]
+    });
+    chart.on('click', p => { if(p.data && p.data.code) location.href = '/city/'+p.data.code+'/'; });
+  }).catch(e=>{ el.innerHTML='<div class="errbox">地图数据加载失败：'+e.message+'</div>'; });
+})();
+</script>
+{% endblock %}

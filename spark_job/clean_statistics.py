@@ -22,8 +22,8 @@ import sys
 # 让脚本可以直接运行（不依赖安装）
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pyspark.sql import SparkSession, Window          # noqa: E402
-from pyspark.sql import functions as F                # noqa: E402
+from pyspark.sql import SparkSession, Window  # noqa: E402
+from pyspark.sql import functions as F  # noqa: E402
 
 # ---------- 路径配置 ----------
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,29 +31,36 @@ DEFAULT_INPUT = os.path.join(BASE_DIR, "crawler", "output", "raw_weather.csv")
 DEFAULT_OUTPUT = os.path.join(BASE_DIR, "spark_job", "output", "result_statistics.csv")
 
 # ---------- 合理范围常量（异常过滤用） ----------
-TEMP_RANGE = (-60.0, 60.0)          # 气温（℃）：中国极端 -52.3（漠河）~ 49.6（吐鲁番）
-HUMIDITY_RANGE = (0.0, 100.0)       # 相对湿度（%）
-PRESSURE_RANGE = (500.0, 1100.0)    # 气压（hPa）：高原低压 ~ 高压
-AQI_RANGE = (0.0, 500.0)            # 空气质量指数：国标 0~500
-WIND_LEVEL_RANGE = (0.0, 17.0)      # 风力等级：蒲福风级 0~17
+TEMP_RANGE = (-60.0, 60.0)  # 气温（℃）：中国极端 -52.3（漠河）~ 49.6（吐鲁番）
+HUMIDITY_RANGE = (0.0, 100.0)  # 相对湿度（%）
+PRESSURE_RANGE = (500.0, 1100.0)  # 气压（hPa）：高原低压 ~ 高压
+AQI_RANGE = (0.0, 500.0)  # 空气质量指数：国标 0~500
+WIND_LEVEL_RANGE = (0.0, 17.0)  # 风力等级：蒲福风级 0~17
 
 # ---------- 结果 CSV 字段（顺序固定） ----------
 RESULT_COLUMNS = [
-    "city_code", "city_name",
-    "avg_temp", "max_temp", "min_temp",
-    "avg_humidity", "avg_aqi", "max_wind_level",
-    "dominant_weather", "sample_count",
+    "city_code",
+    "city_name",
+    "avg_temp",
+    "max_temp",
+    "min_temp",
+    "avg_humidity",
+    "avg_aqi",
+    "max_wind_level",
+    "dominant_weather",
+    "sample_count",
 ]
 
 
 def get_spark_session(app_name="weather-clean-statistics"):
     """创建本地模式 SparkSession（local[*]，不依赖任何集群）。"""
-    return (SparkSession.builder
-            .master("local[*]")
-            .appName(app_name)
-            .config("spark.sql.shuffle.partitions", "4")   # 小数据，减少 shuffle 分区
-            .config("spark.ui.enabled", "false")           # 本地脚本无需 Web UI
-            .getOrCreate())
+    return (
+        SparkSession.builder.master("local[*]")
+        .appName(app_name)
+        .config("spark.sql.shuffle.partitions", "4")  # 小数据，减少 shuffle 分区
+        .config("spark.ui.enabled", "false")  # 本地脚本无需 Web UI
+        .getOrCreate()
+    )
 
 
 def _strip_bom_columns(df):
@@ -67,14 +74,19 @@ def _strip_bom_columns(df):
 
 def load_raw_csv(spark, path):
     """读取第一阶段生成的 raw_weather.csv（utf-8-sig）。"""
-    df = (spark.read
-          .option("header", True)
-          .option("inferSchema", True)
-          .csv(path))
+    df = spark.read.option("header", True).option("inferSchema", True).csv(path)
     df = _strip_bom_columns(df)
     # 数值列统一转 double，避免 int/double 混用导致聚合出错
-    for col_name in ("temp_high", "temp_low", "wind_level", "rain_prob",
-                     "temp_now", "humidity", "pressure", "aqi"):
+    for col_name in (
+        "temp_high",
+        "temp_low",
+        "wind_level",
+        "rain_prob",
+        "temp_now",
+        "humidity",
+        "pressure",
+        "aqi",
+    ):
         if col_name in df.columns:
             df = df.withColumn(col_name, F.col(col_name).cast("double"))
     return df
@@ -94,8 +106,7 @@ def clean_data(df):
 
     # 2. 温度范围过滤
     df = df.filter(
-        F.col("temp_high").between(*TEMP_RANGE)
-        & F.col("temp_low").between(*TEMP_RANGE)
+        F.col("temp_high").between(*TEMP_RANGE) & F.col("temp_low").between(*TEMP_RANGE)
     )
 
     # 3. 其他字段：空值保留，仅过滤"有值但异常"
@@ -107,8 +118,7 @@ def clean_data(df):
     ):
         if col_name in df.columns:
             df = df.filter(
-                F.col(col_name).isNull()
-                | F.col(col_name).between(low, high)
+                F.col(col_name).isNull() | F.col(col_name).between(low, high)
             )
     return df
 
@@ -118,15 +128,19 @@ def _dominant_weather(df):
 
     用窗口函数按出现次数排序取第一条；次数相同时按天气名升序保证确定性。
     """
-    counted = (df.filter(F.col("weather").isNotNull())
-                 .groupBy("city_code", "city_name", "weather")
-                 .agg(F.count("*").alias("cnt")))
-    window = (Window.partitionBy("city_code", "city_name")
-              .orderBy(F.col("cnt").desc(), F.col("weather").asc()))
-    return (counted.withColumn("rn", F.row_number().over(window))
-                   .filter(F.col("rn") == 1)
-                   .select("city_code", "city_name",
-                           F.col("weather").alias("dominant_weather")))
+    counted = (
+        df.filter(F.col("weather").isNotNull())
+        .groupBy("city_code", "city_name", "weather")
+        .agg(F.count("*").alias("cnt"))
+    )
+    window = Window.partitionBy("city_code", "city_name").orderBy(
+        F.col("cnt").desc(), F.col("weather").asc()
+    )
+    return (
+        counted.withColumn("rn", F.row_number().over(window))
+        .filter(F.col("rn") == 1)
+        .select("city_code", "city_name", F.col("weather").alias("dominant_weather"))
+    )
 
 
 def compute_statistics(df):
@@ -144,8 +158,9 @@ def compute_statistics(df):
         F.count("*").alias("sample_count"),
     )
 
-    result = stats.join(_dominant_weather(df),
-                        on=["city_code", "city_name"], how="left")
+    result = stats.join(
+        _dominant_weather(df), on=["city_code", "city_name"], how="left"
+    )
     return result.select(*RESULT_COLUMNS).orderBy("city_code")
 
 
@@ -162,10 +177,18 @@ def save_statistics(df, output_path):
 
 def main():
     parser = argparse.ArgumentParser(description="PySpark 清洗统计第一阶段天气数据")
-    parser.add_argument("--input", type=str, default=DEFAULT_INPUT,
-                        help="输入 CSV 路径（默认 crawler/output/raw_weather.csv）")
-    parser.add_argument("--output", type=str, default=DEFAULT_OUTPUT,
-                        help="输出 CSV 路径（默认 spark_job/output/result_statistics.csv）")
+    parser.add_argument(
+        "--input",
+        type=str,
+        default=DEFAULT_INPUT,
+        help="输入 CSV 路径（默认 crawler/output/raw_weather.csv）",
+    )
+    parser.add_argument(
+        "--output",
+        type=str,
+        default=DEFAULT_OUTPUT,
+        help="输出 CSV 路径（默认 spark_job/output/result_statistics.csv）",
+    )
     args = parser.parse_args()
 
     if not os.path.exists(args.input):

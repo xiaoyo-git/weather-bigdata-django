@@ -13,7 +13,9 @@ import unittest
 from datetime import date
 
 # 把项目根目录加入模块搜索路径，保证可以直接运行本文件
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 from crawler.spider_weather import (  # noqa: E402
     aqi_level_name,
@@ -21,6 +23,7 @@ from crawler.spider_weather import (  # noqa: E402
     extract_jsonp,
     parse_forecast_html,
     parse_realtime,
+    parse_wind_level,
     to_float,
 )
 from crawler.data_clean import city_to_rows  # noqa: E402
@@ -29,12 +32,16 @@ from crawler.data_clean import city_to_rows  # noqa: E402
 # ---------- 固定样例数据（模拟中国天气网的真实响应格式） ----------
 
 # 实时接口样例（基于实测的真实字段：temp/WD/WS/SD/qy/aqi）
-SAMPLE_SK = ('var dataSK={"cityname":"北京","temp":"31.1","weather":"多云",'
-             '"WD":"东南风","WS":"2级","SD":"50%","qy":"1001",'
-             '"aqi":"34","aqi_pm25":"34","time":"16:50"};')
+SAMPLE_SK = (
+    'var dataSK={"cityname":"北京","temp":"31.1","weather":"多云",'
+    '"WD":"东南风","WS":"2级","SD":"50%","qy":"1001",'
+    '"aqi":"34","aqi_pm25":"34","time":"16:50"};'
+)
 
 # 实时接口样例（字符串包裹形式，用于兼容测试）
-SAMPLE_DZ = 'var dataDZ = "{\\"weather\\":\\"晴\\",\\"temp\\":\\"26\\",\\"time\\":\\"14:30\\"}";'
+SAMPLE_DZ = (
+    'var dataDZ = "{\\"weather\\":\\"晴\\",\\"temp\\":\\"26\\",\\"time\\":\\"14:30\\"}";'
+)
 
 # 7 天预报页面样例（基于实测的页面结构：风向在 em>span[title]，风力在 i）
 SAMPLE_HTML = """
@@ -117,6 +124,35 @@ class TestAqiLevel(unittest.TestCase):
         self.assertIsNone(aqi_level_name(None))
 
 
+class TestParseWindLevel(unittest.TestCase):
+    """测试风力等级解析（兼容 '<3级'、'3-4级' 等页面常见写法）。
+
+    语义约定：
+      '<3级'   -> 小于 3 级，等级代表值取 2
+      '3级'    -> 3
+      '3-4级'  -> 区间取上限 4（配合 max 统计语义）
+      无法解析 -> None
+    """
+
+    def test_less_than(self):
+        self.assertEqual(parse_wind_level("<3级"), 2)
+        self.assertEqual(parse_wind_level("<12级"), 11)
+
+    def test_single_level(self):
+        self.assertEqual(parse_wind_level("3级"), 3)
+        self.assertEqual(parse_wind_level("2级"), 2)
+
+    def test_range_takes_upper(self):
+        self.assertEqual(parse_wind_level("3-4级"), 4)
+        self.assertEqual(parse_wind_level("5～6级"), 6)
+        self.assertEqual(parse_wind_level("5~6级"), 6)
+
+    def test_empty(self):
+        self.assertIsNone(parse_wind_level(""))
+        self.assertIsNone(parse_wind_level(None))
+        self.assertIsNone(parse_wind_level("微风"))
+
+
 class TestParseRealtime(unittest.TestCase):
     """测试实时天气解析。"""
 
@@ -163,16 +199,32 @@ class TestCityToRows(unittest.TestCase):
 
     def test_rows(self):
         city_data = {
-            "code": "101010100", "name": "北京", "province": "北京",
-            "lon": 116.41, "lat": 39.90, "collect_time": "2026-08-14 15:00:00",
+            "code": "101010100",
+            "name": "北京",
+            "province": "北京",
+            "lon": 116.41,
+            "lat": 39.90,
+            "collect_time": "2026-08-14 15:00:00",
             "realtime": {"temp_now": 27, "aqi": 45, "aqi_level": "优"},
             "forecast": [
-                {"date": "2026-08-14", "weather": "晴", "temp_high": 31,
-                 "temp_low": 24, "wind_dir": "南风", "wind_level": "2级",
-                 "rain_prob": None},
-                {"date": "2026-08-15", "weather": "多云", "temp_high": 32,
-                 "temp_low": 25, "wind_dir": "南风", "wind_level": "3级",
-                 "rain_prob": None},
+                {
+                    "date": "2026-08-14",
+                    "weather": "晴",
+                    "temp_high": 31,
+                    "temp_low": 24,
+                    "wind_dir": "南风",
+                    "wind_level": "2级",
+                    "rain_prob": None,
+                },
+                {
+                    "date": "2026-08-15",
+                    "weather": "多云",
+                    "temp_high": 32,
+                    "temp_low": 25,
+                    "wind_dir": "南风",
+                    "wind_level": "3级",
+                    "rain_prob": None,
+                },
             ],
         }
         rows = city_to_rows(city_data)

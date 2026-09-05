@@ -18,20 +18,22 @@ import time
 # 让脚本可以直接运行（不依赖安装）
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from crawler.city_list import get_cities, get_city          # noqa: E402
-from crawler.data_clean import city_to_rows, save_raw_csv    # noqa: E402
-from crawler.spider_weather import WeatherSpider             # noqa: E402
+from crawler.city_list import get_cities, get_city  # noqa: E402
+from crawler.data_clean import city_to_rows, save_raw_csv  # noqa: E402
+from crawler.spider_weather import WeatherSpider  # noqa: E402
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crawler", "output")
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crawler", "output"
+)
 OUTPUT_CSV = os.path.join(OUTPUT_DIR, "raw_weather.csv")
 
 
 def main():
     parser = argparse.ArgumentParser(description="采集全国主要城市天气数据")
-    parser.add_argument("--cities", type=str, default=None,
-                        help="只采集指定城市，用逗号分隔，如：北京,上海")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="只采集前 N 个城市（快速试跑用）")
+    parser.add_argument(
+        "--cities", type=str, default=None, help="只采集指定城市，用逗号分隔，如：北京,上海"
+    )
+    parser.add_argument("--limit", type=int, default=None, help="只采集前 N 个城市（快速试跑用）")
     args = parser.parse_args()
 
     # 确定要采集的城市列表
@@ -47,7 +49,7 @@ def main():
     else:
         cities = get_cities()
     if args.limit:
-        cities = cities[:args.limit]
+        cities = cities[: args.limit]
 
     print(f"开始采集 {len(cities)} 个城市 ...")
     spider = WeatherSpider()
@@ -63,7 +65,7 @@ def main():
         except Exception as exc:
             print(f"  [失败] {city['name']}：{exc}")
             failed.append(city["name"])
-        time.sleep(0.5)   # 城市之间再留一点间隔
+        time.sleep(0.5)  # 城市之间再留一点间隔
 
     if not all_rows:
         print("没有任何数据被采集成功，请检查网络或稍后重试。")
