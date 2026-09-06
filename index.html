@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全国天气数据可视化 · 静态快照</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tag{display:inline-block;background:#EAE0C8;border:1px solid #E0D2B4;color:#6F675C;
+       border-radius:999px;padding:3px 14px;font-size:12.5px;margin-bottom:14px}
+  .chart-lg{height:520px}.chart-md{height:360px}
+  .hintline{color:#6F675C;font-size:13px;margin-bottom:10px}
+  .tips li{color:#A16207;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-kicker">全国天气数据可视化 · 只读快照</div>
+  <h1 class="page-title">全国实时气温分布</h1>
+  <p class="page-desc">省份颜色 = 该省实时温度（每省以省会/直辖市代表）· 点击省份或选择城市查看 7 天</p>
+  <div><span class="tag" id="stamp">数据导出时间：…</span></div>
+
+  <div class="grid cols3" style="margin-bottom:26px">
+    <div class="card stat"><div class="v" id="sHot">—</div><div class="k" id="sHotK">最热城市</div><div class="s" id="sHotS">—</div></div>
+    <div class="card stat"><div class="v" id="sCold">—</div><div class="k" id="sColdK">最凉城市</div><div class="s" id="sColdS">—</div></div>
+    <div class="card stat"><div class="v" id="sClean">—</div><div class="k" id="sCleanK">空气最好</div><div class="s" id="sCleanS">—</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:26px">
+    <h2>实时气温分布（省级）</h2>
+    <div class="hintline">颜色映射实时温度（℃），无数据区域为浅米色</div>
+    <div id="mapChart" class="chart chart-lg"></div>
+  </div>
+
+  <div class="card">
+    <h2>城市 · 未来 7 天天气趋势</h2>
+    <div class="ctrl" style="margin:14px 0">
+      <label for="citySel">城市</label>
+      <select id="citySel" style="min-width:220px"></select>
+    </div>
+    <div id="trendHint" class="hintline">—</div>
+    <div id="trendChart" class="chart chart-md"></div>
+    <div id="todayBox" style="margin-top:18px"></div>
+  </div>
+</div>
+
+<script src="echarts.min.js"></script>
+<script src="china.js"></script>
+<script src="data.js"></script>
+<script>
+(function(){
+  var DATA = window.DATA || {}, CHINA = window.CHINA;
+  var colors = ['#4C6B8A','#8F9A86','#C9A56B','#D97706','#B45309'];
+  function normName(n){return String(n)
+    .replace('维吾尔自治区','').replace('壮族自治区','').replace('回族自治区','')
+    .replace('特别行政区','').replace('自治区','').replace('省','').replace('市','');}
+  document.getElementById('stamp').textContent = '数据导出时间：' + DATA.exported_at;
+
+  // ---- 排行摘要 ----
+  var pts = DATA.points.filter(function(p){return p.temp_now != null;});
+  function fill(id,v,k,s){document.getElementById(id).innerHTML=v;}
+  if(pts.length){
+    var hot = pts.reduce(function(a,b){return a.temp_now>b.temp_now?a:b;});
+    var cold = pts.reduce(function(a,b){return a.temp_now<b.temp_now?a:b;});
+    var aqs = DATA.points.filter(function(p){return p.aqi != null;});
+    var clean = aqs.reduce(function(a,b){return a.aqi<b.aqi?a:b;});
+    fill('sHot', (hot.temp_now!=null?hot.temp_now.toFixed(1):'—')+'<small>°C</small>');
+    document.getElementById('sHotK').textContent='最热 — '+hot.name;
+    document.getElementById('sHotS').textContent=hot.weather+' · 湿度 '+(hot.humidity!=null?hot.humidity+'%':'—');
+    fill('sCold', (cold.temp_now!=null?cold.temp_now.toFixed(1):'—')+'<small>°C</small>');
+    document.getElementById('sColdK').textContent='最凉 — '+cold.name;
+    document.getElementById('sColdS').textContent=cold.weather;
+    if(clean){fill('sClean', (clean.aqi!=null?clean.aqi:'—')+'<small>AQI</small>');
+      document.getElementById('sCleanK').textContent='空气最好 — '+clean.name;
+      document.getElementById('sCleanS').textContent=clean.aqi_level||'—';}
+  }
+
+  // ---- 省域温度地图 ----
+  var mapEl = document.getElementById('mapChart');
+  var mapChart = echarts.init(mapEl);
+  if(CHINA){
+    echarts.registerMap('china', CHINA);
+    var prov = {};
+    DATA.points.forEach(function(p){
+      if(p.temp_now == null) return;
+      if(!prov[p.province]) prov[p.province]={sum:0,n:0,code:p.code,city:p.name};
+      prov[p.province].sum += p.temp_now; prov[p.province].n += 1;
+    });
+    var mapData = CHINA.features
+      .map(function(f){return {name:f.properties.name, key:normName(f.properties.name)};})
+      .filter(function(f){return prov[f.key];})
+      .map(function(f){var o=prov[f.key]; return {name:f.name, value:+(o.sum/o.n).toFixed(1), code:o.code, city:o.city};});
+    mapChart.setOption({
+      tooltip:{trigger:'item', formatter:function(p){var d=p.data; if(!d)return '';
+        return '<b>'+d.name+'</b>'+(d.city?('<br/>温度 <b>'+d.value+'℃</b><br/>'+d.city+' · 点击看 7 天'):'<br/>暂无数据');}},
+      visualMap:{type:'continuous',min:-10,max:40,text:['高温','低温'],calculable:true,
+        orient:'horizontal',left:'center',bottom:8,itemWidth:14,itemHeight:130,
+        textStyle:{color:'#6F675C',fontSize:12}, inRange:{color:colors}},
+      series:[{type:'map',map:'china',roam:true,zoom:1.08,data:mapData,label:{show:false},
+        itemStyle:{areaColor:'#EFE6D2',borderColor:'#E0D2B4',borderWidth:.7},
+        emphasis:{label:{show:true,fontSize:12,color:'#4A3B2A'},itemStyle:{shadowBlur:6,shadowColor:'rgba(0,0,0,.15)'}}}]
+    });
+    mapChart.on('click', function(p){
+      if(p.data && p.data.code){ document.getElementById('citySel').value=p.data.code; drawCity(p.data.code); }
+    });
+  }
+
+  // ---- 城市下拉 + 7 天折线 ----
+  var sel = document.getElementById('citySel');
+  DATA.cities.forEach(function(c){var o=document.createElement('option'); o.value=c.code; o.textContent=c.name+'（'+c.province+'）'; sel.appendChild(o);});
+  var tChart = echarts.init(document.getElementById('trendChart'));
+  function drawCity(code){
+    var s = DATA.series[code]; if(!s) return;
+    var days = s.days;
+    document.getElementById('trendHint').textContent = s.city.name + ' · 采集于 ' + s.collected_at;
+    tChart.setOption({
+      tooltip:{trigger:'axis'}, legend:{data:['最高温','最低温'],top:0,right:8},
+      grid:{left:46,right:20,top:44,bottom:30},
+      xAxis:{type:'category',data:days.map(function(x){return x.date.slice(5);}),
+        axisLine:{lineStyle:{color:'#C9BCA2'}}},
+      yAxis:{type:'value',name:'℃',splitLine:{lineStyle:{color:'#EFE7D6'}}},
+      series:[
+        {name:'最高温',type:'line',smooth:true,data:days.map(function(x){return x.temp_high;}),symbolSize:7,
+         lineStyle:{width:2.6,color:'#B45309'},itemStyle:{color:'#B45309'}},
+        {name:'最低温',type:'line',smooth:true,data:days.map(function(x){return x.temp_low;}),symbolSize:7,
+         lineStyle:{width:2.4,color:'#8A8E9A'},itemStyle:{color:'#8A8E9A'}}]
+    }, true);
+    var today = days.filter(function(x){return x.is_today;})[0] || days[0];
+    var t = today;
+    var tips = (t.tips||[]).map(function(x){return '<li>'+x+'</li>';}).join('');
+    document.getElementById('todayBox').innerHTML =
+      '<div class="hintline"><b>'+t.date+' 今日</b> · '+(t.weather||'—')+
+      ' · 实时 '+(t.temp_now!=null?t.temp_now+'℃':'—')+
+      (t.wind_dir?(' · '+t.wind_dir+(t.wind_level?t.wind_level+'级':'')):'')+
+      ' · AQI '+(t.aqi!=null?t.aqi+(t.aqi_level?(' '+t.aqi_level):''):'—')+'</div>'+
+      (tips?'<ul class="tips">'+tips+'</ul>':'');
+  }
+  sel.addEventListener('change', function(){ if(sel.value) drawCity(sel.value); });
+  if(DATA.cities.length) drawCity(DATA.cities[0].code);
+})();
+</script>
+</body>
+</html>
