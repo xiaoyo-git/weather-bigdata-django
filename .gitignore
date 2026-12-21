@@ -28,3 +28,14 @@ AGENTS.md
 
 # ===== 数据备份 =====
 *.bak*
+
+# ===== 开发期/测试文件（仅本地保留，不入公开仓库） =====
+.trae/
+test/
+test_evn.py
+main.py
+环境依赖配置.txt
+app_weather/tests*.py
+crawler/tests/
+spark_job/tests/
+
