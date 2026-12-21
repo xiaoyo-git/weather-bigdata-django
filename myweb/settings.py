@@ -26,7 +26,10 @@ SECRET_KEY = "django-insecure-xy5r5&@t1k8s-x!o(5_t2-+yzi#x4arjx36q4q&(4e%)64aft^
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# 本地演示 + 内网穿透/局域网访问：DEBUG 下放行全部 Host。
+# ⚠ 仅本地/演示用：公开暴露 + DEBUG=True 有风险，演示结束即关闭。
+# 生产部署请改为明确白名单 + DEBUG=False（见第三阶段文档部署章节）。
+ALLOWED_HOSTS = ["*"]
 
 
 # Application definition

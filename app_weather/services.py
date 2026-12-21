@@ -26,6 +26,21 @@ def latest_batch_time_by_city():
     return {row["city_id"]: row["last"] for row in qs}
 
 
+def _backfill_high(city_id, forecast_date, fallback):
+    """当日/某日行高温缺失时，回填同城同目标日历史任一批次的非空高温预报。
+
+    背景：天气网「今天」格子的预报高温在某些采集时刻会缺失（无稳定时段规律），
+    但同一目标日在更早的采集批次里多半已被预报过——用那次的非空高温兜底，
+    展示不再出现空最高温。
+    """
+    if fallback is not None:
+        return fallback
+    r = (WeatherRecord.objects
+         .filter(city_id=city_id, forecast_date=forecast_date, temp_high__isnull=False)
+         .order_by("-collected_at").first())
+    return r.temp_high if r else None
+
+
 def _latest_today_by_city():
     """每城最新批次的「今天」记录 -> {city_id: record}。"""
     latest = latest_batch_time_by_city()
@@ -78,7 +93,7 @@ def city_series(city_code):
                 "date": r.forecast_date.isoformat(),
                 "is_today": r.is_today,
                 "weather": r.weather,
-                "temp_high": r.temp_high,
+                "temp_high": _backfill_high(r.city_id, r.forecast_date, r.temp_high),
                 "temp_low": r.temp_low,
                 "wind_dir": r.wind_dir,
                 "wind_level": r.wind_level,
@@ -142,7 +157,7 @@ def table_rows(city_name=None):
             "code": c.code, "name": c.name, "province": c.province,
             "date": rec.forecast_date.isoformat(),
             "weather": rec.weather,
-            "temp_high": rec.temp_high,
+            "temp_high": _backfill_high(rec.city_id, rec.forecast_date, rec.temp_high),
             "temp_low": rec.temp_low,
             "temp_now": rec.temp_now,
             "wind_dir": rec.wind_dir,

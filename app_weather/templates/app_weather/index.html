@@ -57,7 +57,7 @@
     fetch('{% static "js/china.json" %}').then(r=>r.json())
   ]).then(([data, geo]) => {
     echarts.registerMap('china', geo);
-    // 按省份聚合温度（31 城每省以采集城市代表），记录代表城市用于点击跳转
+    // 按省份聚合温度（每省取其下采集城市温度均值，代表该省），记录代表城市用于点击跳转
     const prov = {};                       // province名(无后缀) -> {temp, code, city, ...}
     data.points.forEach(p => {
       if(p.temp_now == null) return;

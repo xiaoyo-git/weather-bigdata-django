@@ -44,6 +44,28 @@
 (function(){
   const code = '{{ code }}';
   const WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+  // 天气文本 → SVG 线性图标（晴=太阳 / 多云=云朵 / 阴 / 雨 / 雷 / 雪 / 雾）
+  const WK = {
+    sun: ['#D97706', '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/>'],
+    cloud: ['#8F9A86', '<path d="M17.5 19a4.5 4.5 0 0 0-.4-9 6 6 0 1 0-10.9 4"/>'],
+    overcast: ['#A8A29E', '<path d="M17.5 12a4.5 4.5 0 0 0-.4-9 6 6 0 1 0-10.9 4"/><path d="M3.5 17h17M6 20.5h12"/>'],
+    rain: ['#6B8FA3', '<path d="M17.5 12a4.5 4.5 0 0 0-.4-9 6 6 0 1 0-10.9 4"/><path d="M8 16l-1.2 3M13 16l-1.2 3M18 16l-1.2 3"/>'],
+    storm: ['#8A6A4A', '<path d="M17.5 12a4.5 4.5 0 0 0-.4-9 6 6 0 1 0-10.9 4"/><path d="M12.5 13l-3.5 6h3L10.5 23"/>'],
+    snow: ['#7C9BB0', '<path d="M17.5 12a4.5 4.5 0 0 0-.4-9 6 6 0 1 0-10.9 4"/><path d="M9 17.5h.01M13 19h.01M17 17.5h.01"/>'],
+    fog: ['#A8A29E', '<path d="M3.5 10h17M4.5 14h14M6.5 18h10"/>'],
+  };
+  function wico(w){
+    let k = 'sun';
+    if(!w) k = 'na';
+    else if(w.includes('雷')) k='storm';
+    else if(w.includes('雪')) k='snow';
+    else if(w.includes('雨')) k='rain';
+    else if(w.includes('雾')||w.includes('霾')) k='fog';
+    else if(w.includes('云')) k='cloud';
+    else if(w.includes('阴')) k='overcast';
+    const [c, body] = WK[k] || WK.sun;
+    return '<span class="wico"><svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg></span>';
+  }
   const el = document.getElementById('tempChart');
   const chart = echarts.init(el);
   fetch('{% url "api-city" code %}').then(r => {
@@ -89,7 +111,8 @@
       const tips = (x.tips||[]).map(t=>'<span style="display:block;font-size:12px;color:#A16207;margin-top:3px">· '+t+'</span>').join('');
       return '<div class="card" style="padding:18px 20px">' +
         '<div style="font-size:13px;color:#6F675C">' + x.date + (x.is_today?'<span style="color:#B45309">（今天）</span>':' ' + WEEK[d.getDay()]) + '</div>' +
-        '<div style="font-size:15px;margin:8px 0 4px">' + (x.weather||'--') + '</div>' +
+        '<div style="font-size:15px;margin:8px 0 4px;display:flex;align-items:center;gap:6px">' +
+          wico(x.weather) + '<span>' + (x.weather||'--') + '</span></div>' +
         '<div style="font-variant-numeric:tabular-nums;color:#B45309;font-weight:600">' +
           (x.temp_high==null?'--':x.temp_high) + '° / ' + (x.temp_low==null?'--':x.temp_low) + '°' + '</div>' +
         '<div style="font-size:12.5px;color:#6F675C;margin-top:2px">' + (x.wind_dir||'') + (x.wind_level?x.wind_level+'级':'') + '</div>' + tips +

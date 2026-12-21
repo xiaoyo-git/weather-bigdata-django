@@ -4,13 +4,28 @@
 页面：/（全国地图）、/city/<code>/（城市详情）、/rankings/（排行）、/table/（明细表）
 数据经 services 统一取数；图表页用 JS fetch /api/* 渲染（ECharts 本地化）。
 """
+from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
 from django.core.paginator import Paginator
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
 from . import services
+
+
+def register(request):
+    """注册：POST 有效表单 → 建用户并自动登录跳首页。"""
+    if request.method == "POST":
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect("/")
+    else:
+        form = UserCreationForm()
+    return render(request, "app_weather/register.html", {"form": form})
 
 
 def _err(msg, status=404):

@@ -73,6 +73,10 @@ table.data .num{font-variant-numeric:tabular-nums}
 .pagination a:hover{color:var(--accent);border-color:var(--accent)}
 .pagination .cur{background:var(--primary);color:#fff;border-color:var(--primary)}
 
+/* ---------- 天气图标 ---------- */
+.wico{display:inline-flex;align-items:center;flex:none}
+.wico svg{width:22px;height:22px;display:block}
+
 /* ---------- 表单控件（筛选/城市切换） ---------- */
 .ctrl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
 .ctrl label{font-size:13.5px;color:var(--ink-soft)}
