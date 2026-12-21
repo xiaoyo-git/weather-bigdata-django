@@ -2,7 +2,7 @@
 
 从中国天气网抓取 32 个城市的实时天气与 7 天预报 → PySpark 清洗统计 → Django + ECharts 做成交互式网站。
 
-## 一张图看懂
+## 系统架构与数据流
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ flowchart LR
     DB --> WEB -->|"/api/*"| CHART
 ```
 
-## 功能一览
+## 功能概览
 
 | 模块 | 内容 |
 |---|---|
@@ -32,7 +32,7 @@ flowchart LR
 | 自动采集 | 每日 06:30 定时 + 启动时若当天未采则自动补采 |
 | 天气提示 | 规则式（高温 / 昼夜温差 / 雨雪 / AQI），纯函数、无外部依赖 |
 
-## 三步跑起来
+## 快速开始
 
 前提：Python 3.10；JDK 8/11 仅在跑 PySpark 时需要。
 
@@ -49,13 +49,13 @@ python manage.py seed
 python manage.py runserver
 ```
 
-打开 <http://127.0.0.1:8000> → 先到 `/register/` 注册账号 → 登录后进入全国地图。
+浏览器打开 <http://127.0.0.1:8000>；首次使用先在 `/register/` 注册账号，登录后进入全国地图。
 
-> Windows 一键启动（已内置当天自动补采开关）：双击 `launch_demo.bat`
+> Windows 环境可直接运行 `launch_demo.bat`（已内置当天自动补采开关）。
 
 ## 页面与 API
 
-| 页面 | 路径 | 看什么 |
+| 页面 | 路径 | 说明 |
 |---|---|---|
 | 全国地图 | `/` | 省份按实时温度填色；最热 / 最凉 / 空气最优三张卡 |
 | 城市详情 | `/city/<城市编码>/` | 7 天高低温折线 + 逐日卡片 + 规则提示（例 `/city/101010100/` 北京） |
@@ -72,7 +72,7 @@ python manage.py runserver
 | `/api/table?name=北京` | 城市明细（可选筛选） |
 | `/api/cities` | 城市清单（切换下拉用） |
 
-## 自动采集怎么工作
+## 自动采集机制
 
 ```mermaid
 flowchart TD
@@ -83,7 +83,7 @@ flowchart TD
     F["手动 / Windows 计划任务<br/>manage.py collect_daily"] --> C
 ```
 
-| 方式 | 何时用 | 入口 |
+| 方式 | 触发场景 | 入口 |
 |---|---|---|
 | 启动补采（主） | 打开网站时当天还没采 | `launch_demo.bat`（已设开关） |
 | 每日定时（辅） | 服务常驻跨天 | 同上，时刻由 `SCHEDULER_HOUR/MINUTE` 控制 |
@@ -91,7 +91,7 @@ flowchart TD
 
 > 每次采集 = 新增一个批次。页面永远取「每座城市各自的最新批次」——某城采集失败不影响其余城市展示。
 
-## 三阶段代码与产物
+## 三阶段数据流程
 
 | 阶段 | 入口命令 | 产物 |
 |---|---|---|
@@ -137,11 +137,11 @@ weather-bigdata-django/
 
 ## 常见问题
 
-| 现象 | 原因 / 解决 |
+| 现象 | 原因与处理 |
 |---|---|
 | `ModuleNotFoundError: requests / django` | 没在 weather 环境：`conda activate weather` |
-| 网站能打开但没有数据 | 先 `python manage.py seed` 灌初始数据 |
+| 页面可访问但无数据 | 先 `python manage.py seed` 灌初始数据 |
 | PySpark 卡住 / 报 Java 错误 | 设 `JAVA_HOME` 指向 JDK 8 或 11（实测 jre-1.8 可用） |
-| 网站没触发自动采集 | 环境变量 `DJANGO_ENABLE_SCHEDULER` 未设；`launch_demo.bat` 已内置 |
+| 启动后未触发自动采集 | 环境变量 `DJANGO_ENABLE_SCHEDULER` 未设；`launch_demo.bat` 已内置 |
 | `collect_daily.bat` 找不到 python | 打开文件改顶部 `set "PY=..."` 为本机 python 路径 |
-| 采集慢、个别城市失败 | 32 城 × 1~1.5s 间隔属正常；失败自动重试 3 次，单城失败不影响整批 |
+| 采集耗时较长 / 个别城市失败 | 32 城 × 1~1.5s 间隔属正常；失败自动重试 3 次，单城失败不影响整批 |
